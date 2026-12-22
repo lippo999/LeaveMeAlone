@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-22
+
 ### Added
 - **Exness preset** (Unblock → Quick): website, Personal Area, API and help center.
 
