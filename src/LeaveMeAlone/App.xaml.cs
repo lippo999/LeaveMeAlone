@@ -46,7 +46,8 @@ public partial class App : Application
         _unblock = new UnblockManager(
             new JsonUnblockStore(),
             new WindowsHostsFile(runner),
-            new DomainDiagnoser(new SystemDnsResolver(), new DohResolver(), new ConnectivityProbe()),
+            new DomainDiagnoser(new CombinedDnsResolver(new SystemDnsResolver(), new WindowsDnsResolver()),
+                new DohResolver(), new ConnectivityProbe()),
             _relay);
         var unblockViewModel = new UnblockViewModel(_unblock, Platform.IsElevated(), log, NewSteamScanner(_unblock, runner));
         var logViewModel = new LogViewModel(log, action => Dispatcher.BeginInvoke(action));

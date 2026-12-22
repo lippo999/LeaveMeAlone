@@ -13,7 +13,8 @@ public interface IDnsResolver
 
 /// <summary>
 /// Asks the DNS servers configured on this PC's network adapters (i.e. what the ISP answers),
-/// bypassing the hosts file so our own pins never mask the real answer. Asks for both A and AAAA:
+/// bypassing the hosts file so our own pins never mask the real answer. Every server is asked, since
+/// one can be poisoned while another is clean and apps may get either answer. Asks for both A and AAAA:
 /// ISPs also poison only the IPv6 answer (e.g. <c>::1</c>), which apps then try first.
 /// </summary>
 public sealed class SystemDnsResolver : IDnsResolver
@@ -25,22 +26,24 @@ public sealed class SystemDnsResolver : IDnsResolver
         var servers = ConfiguredServers();
         if (servers.Count == 0) return DnsAnswer.Failed("No DNS servers are configured on any active network adapter.");
 
-        string? lastError = null;
-        foreach (var server in servers)
+        var queries = servers.SelectMany(s => new[]
         {
-            try
-            {
-                var v4 = QueryAsync(server, domain, DnsWire.TypeA, ct);
-                var v6 = QueryAsync(server, domain, DnsWire.TypeAaaa, ct);
-                var addresses = (await v4.ConfigureAwait(false)).Concat(await v6.ConfigureAwait(false)).ToList();
-                return new DnsAnswer(addresses);
-            }
-            catch (Exception ex) when (ex is SocketException or FormatException or TimeoutException)
-            {
-                lastError = $"{server}: {ex.Message}";
-            }
+            TryQueryAsync(s, domain, DnsWire.TypeA, ct),
+            TryQueryAsync(s, domain, DnsWire.TypeAaaa, ct),
+        });
+        return DnsAnswer.Merge(await Task.WhenAll(queries).ConfigureAwait(false));
+    }
+
+    private static async Task<DnsAnswer> TryQueryAsync(IPAddress server, string domain, ushort type, CancellationToken ct)
+    {
+        try
+        {
+            return new DnsAnswer(await QueryAsync(server, domain, type, ct).ConfigureAwait(false));
         }
-        return DnsAnswer.Failed(lastError ?? "No DNS server answered.");
+        catch (Exception ex) when (ex is SocketException or FormatException or TimeoutException)
+        {
+            return DnsAnswer.Failed($"{server}: {ex.Message}");
+        }
     }
 
     private static async Task<IReadOnlyList<IPAddress>> QueryAsync(IPAddress server, string domain, ushort type, CancellationToken ct)

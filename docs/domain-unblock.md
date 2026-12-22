@@ -50,6 +50,7 @@ Mở bằng nút **Unblock domains** ở header cửa sổ chính.
 | Bảng **Real IPs, fastest first** | Các IP thật xếp theo độ trễ TCP, kèm kết quả TLS của từng IP (xanh = dùng được). |
 | **Unblock** | App tự chọn cách mở phù hợp với kiểu chặn vừa phát hiện. |
 | **Quick: Steam** | Chẩn đoán 44 tên miền web của Steam (store, community, chat, workshop, và tài nguyên tĩnh trên cả 3 CDN `*.akamai/fastly/cloudflare.steamstatic.com`), chỉ mở những tên miền thật sự bị chặn. |
+| **Quick: Exness** | Trang web, Personal Area, API và trung tâm trợ giúp của Exness. |
 | **Quick: Steam downloads** | Server tải game (`*.steamcontent.com` gần VN) + máy chủ cập nhật Steam client (`client-update.*`). |
 | **Scan & fix** (Steam) | Tìm server Steam bị chặn mà preset chưa có (xem mục 5.4), cho user tick chọn rồi mới mở. |
 | Danh sách **Unblocked now** | Tên miền nào đang mở, bằng cách nào (`DNS PIN` / `SNI RELAY`), qua IP nào, relay còn chạy không. |
@@ -69,7 +70,7 @@ flowchart LR
     M --> H["IHostsFile<br/>WindowsHostsFile"]
     M --> R["IRelayHost<br/>SniRelayHost"]
     M --> S["IUnblockStore<br/>JsonUnblockStore"]
-    D --> SD["SystemDnsResolver<br/>UDP 53 tới DNS hệ thống"]
+    D --> SD["SystemDnsResolver + WindowsDnsResolver<br/>mọi DNS server và bộ phân giải của Windows"]
     D --> DOH["DohResolver<br/>1.1.1.1 và 8.8.8.8"]
     D --> P["ConnectivityProbe<br/>TCP + TLS"]
     P --> F["ClientHelloFragmentingStream"]
@@ -82,6 +83,7 @@ flowchart LR
 | `UnblockModels.cs` | `BlockKind`, `UnblockMethod`, `TlsOutcome`, `AddressProbe`, `DomainDiagnosis`, `UnblockedDomain`, `DomainName`, `UnblockException` |
 | `DnsWire.cs` | Tự dựng/đọc gói DNS (RFC 1035) cho truy vấn A; `AddressClassifier.IsBogon` |
 | `Resolvers.cs` | `SystemDnsResolver` (hỏi thẳng DNS server của card mạng) và `DohResolver` (DNS-over-HTTPS) |
+| `WindowsDnsResolver.cs` | Hỏi bộ phân giải của Windows (có cache, bỏ qua file hosts); `CombinedDnsResolver` gộp nhiều nguồn |
 | `ConnectivityProbe.cs` | Đo thời gian kết nối TCP; thử TLS handshake thường hoặc có chia ClientHello |
 | `TlsFragmenter.cs` | Chia một TLS record ClientHello thành 2 record, cắt giữa tên miền |
 | `DomainDiagnoser.cs` | Phân loại kiểu chặn + xếp hạng IP |
@@ -89,7 +91,7 @@ flowchart LR
 | `SniRelay.cs` | Relay TCP trên loopback cho các tên miền bị lọc SNI |
 | `UnblockManager.cs` | Điều phối relay → hosts → lưu trữ, có rollback |
 | `UnblockStore.cs` | Lưu `%APPDATA%\LeaveMeAlone\unblocked.json` |
-| `UnblockPresets.cs` | Danh sách tên miền cho nút Quick: Steam |
+| `UnblockPresets.cs` | Danh sách tên miền cho các nút Quick: Steam, Steam downloads, Exness |
 
 Các thành phần được ghép trong `App.xaml.cs` (composition root), giống phần bundle tường lửa.
 `UnblockManager` chỉ phụ thuộc vào interface nên được unit test bằng fake.
@@ -122,7 +124,9 @@ flowchart TD
 ### 4.1. Phát hiện DNS poisoning
 
 1. **DNS hệ thống** được hỏi bằng gói UDP tự dựng (`DnsWire`) gửi thẳng tới các DNS server
-   cấu hình trên card mạng. App **không** dùng `Dns.GetHostAddressesAsync`, vì hàm đó đọc file
+   cấu hình trên card mạng (hỏi **tất cả**, không chỉ server đầu tiên), cộng với bộ phân giải của
+   Windows qua `DnsQuery` với cờ bỏ qua file hosts. Cần cả hai: đã gặp trường hợp mọi server trả lời
+   đúng khi hỏi thẳng, nhưng Windows thỉnh thoảng vẫn trả `127.0.0.1`. App **không** dùng `Dns.GetHostAddressesAsync`, vì hàm đó đọc file
    hosts và sẽ trả về chính các IP app đã ghi vào, che mất câu trả lời thật của nhà mạng.
 2. **IP thật** lấy qua DoH tới `https://1.1.1.1/dns-query` và `https://8.8.8.8/resolve`, rồi
    **gộp** kết quả hai bên. Dùng IP thay cho tên miền nên bản thân bước tra cứu không thể bị đầu
@@ -244,7 +248,7 @@ thiếu host. Nút **Scan & fix** tìm host lúc chạy, không cần build lạ
 
 | Nguồn (`IDomainSource`) | Lấy gì |
 |---|---|
-| `DnsCacheSource` | `Get-DnsClientCache`: tên nào vừa được DNS trả về địa chỉ bogon (`127.0.0.1`, `0.0.0.0`, `::1`…). Cần quyền admin. Đọc **trước tiên**, vì mỗi lần mở chặn app chạy `ipconfig /flushdns`. |
+| `DnsCacheSource` | `Get-DnsClientCache`: mọi tên Steam vừa được tra, kể cả tên có IP thật (vẫn có thể bị lọc SNI). Cần quyền admin. Đọc **trước tiên**, vì mỗi lần mở chặn app chạy `ipconfig /flushdns`. |
 | `SteamLogSource` | Host xuất hiện trong `Steam\logs\*.txt` (2 MB cuối mỗi file, mở chia sẻ vì Steam đang giữ file). Thư mục Steam lấy từ `HKCU\Software\Valve\Steam\SteamPath`. |
 | `SteamPageSource` | Host được trang chủ store và community tham chiếu (HTML/JSON). |
 

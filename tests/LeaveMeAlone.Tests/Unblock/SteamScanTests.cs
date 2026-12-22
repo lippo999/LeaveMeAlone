@@ -53,17 +53,18 @@ public class SteamDomainsTests
 public class DnsCacheSourceTests
 {
     [Fact]
-    public void ParsePoisoned_keeps_only_steam_names_with_bogus_addresses()
+    public void ParseSteamNames_keeps_every_steam_name_even_with_a_real_address()
     {
         const string output =
             "shared.fastly.steamstatic.com\t127.0.0.1\r\n" +
             "steam.tv\t0.0.0.0\r\n" +
-            "store.steampowered.com\t42.119.186.138\r\n" + // real address
+            "store.steampowered.com\t42.119.186.138\r\n" + // real address, may still be SNI-filtered
             "ads.example.com\t0.0.0.0\r\n" +              // poisoned but not Steam: must be ignored
             "steam.tv\t::1\r\n" +
             "garbage line\r\n";
 
-        Assert.Equal(new[] { "shared.fastly.steamstatic.com", "steam.tv" }, DnsCacheSource.ParsePoisoned(output));
+        Assert.Equal(new[] { "shared.fastly.steamstatic.com", "steam.tv", "store.steampowered.com" },
+            DnsCacheSource.ParseSteamNames(output));
     }
 
     [Fact]
@@ -171,7 +172,7 @@ public class SteamScannerTests
     [Fact]
     public void Default_known_domains_are_the_presets_and_all_steam()
     {
-        Assert.All(UnblockPresets.All.SelectMany(p => p.Domains), d => Assert.True(SteamDomains.IsSteam(d), d));
+        Assert.All(UnblockPresets.SteamOnly.SelectMany(p => p.Domains), d => Assert.True(SteamDomains.IsSteam(d), d));
     }
 }
 

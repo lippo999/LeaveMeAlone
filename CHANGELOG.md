@@ -5,6 +5,16 @@ All notable changes to this project are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+- **Exness preset** (Unblock → Quick): website, Personal Area, API and help center.
+
+### Fixed
+- **DNS poisoning that only Windows sees** is now detected. Diagnosis asked just the first DNS server
+  that replied; it now asks every configured server and Windows' own resolver, and one forged answer
+  is enough to call the domain poisoned.
+- **Steam "Scan & fix"** also checks Steam names in the DNS cache that have a genuine address. They
+  can still be SNI-filtered and used to be skipped.
+
 ## [0.4.1] — 2026-11-17
 
 ### Fixed

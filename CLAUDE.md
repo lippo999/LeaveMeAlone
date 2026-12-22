@@ -104,6 +104,7 @@ src/LeaveMeAlone/
                                      design doc: docs/domain-unblock.md
     UnblockModels.cs                   BlockKind, UnblockMethod, DomainDiagnosis, UnblockedDomain, DomainName
     DnsWire.cs / Resolvers.cs          raw DNS to system resolvers (bypasses hosts) + DoH (1.1.1.1, 8.8.8.8)
+    WindowsDnsResolver.cs              Windows' resolver without hosts (DnsQuery) + CombinedDnsResolver
     ConnectivityProbe.cs               TCP latency + TLS handshake probe, ClientHelloFragmentingStream
     TlsFragmenter.cs                   splits ClientHello into 2 TLS records through the SNI
     DomainDiagnoser.cs                 classification + IP ranking
