@@ -76,8 +76,26 @@ public static class UnblockPresets
         .Concat(new[] { "cache2-tyo3.steamcontent.com", "cache10-tyo3.steamcontent.com" })
         .ToArray());
 
+    /// <summary>
+    /// Exness website and Personal Area. Only names that resolve publicly (checked 2026-12-22 over DoH);
+    /// on a Vietnamese ISP www and my were reset by SNI and worked with a split ClientHello.
+    /// </summary>
+    public static readonly UnblockPreset Exness = new("Exness",
+        "Exness website, Personal Area and help center.",
+        new[]
+        {
+            "exness.com",
+            "www.exness.com",
+            "my.exness.com",
+            "api.exness.com",
+            "help.exness.com",
+        });
+
+    /// <summary>The presets "Scan &amp; fix" always checks; it must never look at anything but Steam.</summary>
+    public static readonly IReadOnlyList<UnblockPreset> SteamOnly = new[] { Steam, SteamDownloads };
+
     /// <summary>Every preset, in the order the Quick screen shows them.</summary>
-    public static readonly IReadOnlyList<UnblockPreset> All = new[] { Steam, SteamDownloads };
+    public static readonly IReadOnlyList<UnblockPreset> All = new[] { Steam, SteamDownloads, Exness };
 
     /// <summary>
     /// <c>{store,community,…}.{akamai,fastly,cloudflare}.steamstatic.com</c>. The lists are inline, not

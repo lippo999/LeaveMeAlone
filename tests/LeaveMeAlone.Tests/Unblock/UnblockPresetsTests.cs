@@ -5,7 +5,7 @@ namespace LeaveMeAlone.Tests.Unblock;
 
 public class UnblockPresetsTests
 {
-    public static TheoryData<UnblockPreset> All => new() { UnblockPresets.Steam, UnblockPresets.SteamDownloads };
+    public static TheoryData<UnblockPreset> All => new() { UnblockPresets.Steam, UnblockPresets.SteamDownloads, UnblockPresets.Exness };
 
     [Theory]
     [MemberData(nameof(All))]
@@ -19,10 +19,19 @@ public class UnblockPresetsTests
     [Fact]
     public void All_lists_every_preset_and_no_domain_is_shared_between_presets()
     {
-        Assert.Equal(new[] { UnblockPresets.Steam, UnblockPresets.SteamDownloads }, UnblockPresets.All);
+        Assert.Equal(new[] { UnblockPresets.Steam, UnblockPresets.SteamDownloads, UnblockPresets.Exness }, UnblockPresets.All);
+        Assert.DoesNotContain(UnblockPresets.Exness, UnblockPresets.SteamOnly);
 
         var all = UnblockPresets.All.SelectMany(p => p.Domains).ToList();
         Assert.Equal(all.Count, all.Distinct().Count());
+    }
+
+    [Fact]
+    public void Exness_lists_only_exness_hosts_including_the_login_area()
+    {
+        Assert.All(UnblockPresets.Exness.Domains, d => Assert.True(d == "exness.com" || d.EndsWith(".exness.com"), d));
+        Assert.Contains("www.exness.com", UnblockPresets.Exness.Domains);
+        Assert.Contains("my.exness.com", UnblockPresets.Exness.Domains);
     }
 
     [Fact]

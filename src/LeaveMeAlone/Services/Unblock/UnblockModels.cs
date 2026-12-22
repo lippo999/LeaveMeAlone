@@ -60,6 +60,16 @@ public sealed record AddressProbe(IPAddress Address, TimeSpan? TcpLatency, TlsOu
 public sealed record DnsAnswer(IReadOnlyList<IPAddress> Addresses, string? Error = null)
 {
     public static DnsAnswer Failed(string error) => new(Array.Empty<IPAddress>(), error);
+
+    /// <summary>Union of the addresses; the errors matter only when nobody returned an address.</summary>
+    public static DnsAnswer Merge(IEnumerable<DnsAnswer> answers)
+    {
+        var all = answers.ToList();
+        var addresses = all.SelectMany(a => a.Addresses).Distinct().ToList();
+        if (addresses.Count > 0) return new DnsAnswer(addresses);
+        var errors = all.Where(a => a.Error != null).Select(a => a.Error).ToList();
+        return errors.Count > 0 ? Failed(string.Join("; ", errors)) : new DnsAnswer(addresses);
+    }
 }
 
 public sealed record DomainDiagnosis(

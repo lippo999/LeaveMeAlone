@@ -30,7 +30,7 @@ public sealed class SteamScanner
     {
         _manager = manager;
         _sources = sources;
-        _knownDomains = knownDomains ?? UnblockPresets.All.SelectMany(p => p.Domains).ToList();
+        _knownDomains = knownDomains ?? UnblockPresets.SteamOnly.SelectMany(p => p.Domains).ToList();
     }
 
     public async Task<ScanResult> ScanAsync(IProgress<string>? progress = null, CancellationToken ct = default)

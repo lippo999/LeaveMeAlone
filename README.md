@@ -42,10 +42,11 @@ Full design notes: [docs/domain-unblock.md](docs/domain-unblock.md).
 | SNI (± DNS) | Points the domain at a private loopback address (`127.77.0.x`) where the app relays traffic to the real IP, splitting the TLS ClientHello into two TLS records so DPI can't read the name. TLS stays end-to-end (no certificate tricks); runs while the app is open. |
 | Other (IP blocked, TLS blocked even split) | Reported only; nothing is changed. |
 
-- **Diagnose** compares the system DNS answer with DNS-over-HTTPS (`1.1.1.1`, `8.8.8.8` by IP — only
+- **Diagnose** compares the system DNS answers (every configured server and Windows itself) with DNS-over-HTTPS (`1.1.1.1`, `8.8.8.8` by IP — only
   the domain name is sent), ranks the real IPs by connect time and tests TLS with/without splitting.
 - **Remove / Remove all** deletes the app's hosts lines and stops relays; the hosts file is restored
   byte-for-byte. On exit, relay lines are removed and re-added on next launch.
+- **Quick: Exness** does the same for the Exness website and Personal Area.
 - **Quick: Steam** diagnoses the Steam store/community domains and unblocks only the blocked ones.
 - Saved in `%APPDATA%\LeaveMeAlone\unblocked.json`; the previous hosts file is copied to
   `hosts.backup` there before every write.

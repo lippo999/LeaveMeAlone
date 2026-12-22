@@ -15,9 +15,10 @@ public interface IDomainSource
 }
 
 /// <summary>
-/// Steam hosts the ISP's DNS just answered with a bogus address (127.0.0.1, 0.0.0.0, ::1 …), read from the
-/// Windows DNS client cache. Catches whatever Steam tried to reach a moment ago, including hosts no preset
-/// knows yet. Needs administrator rights (the app always has them when it can unblock anything).
+/// Every Steam host in the Windows DNS client cache, i.e. whatever Steam tried to reach a moment ago,
+/// including hosts no preset knows yet. Names with a genuine address count too: they can still be
+/// SNI-filtered, and the scanner diagnoses each one anyway. Needs administrator rights (the app always
+/// has them when it can unblock anything).
 /// </summary>
 public sealed class DnsCacheSource : IDomainSource
 {
@@ -39,16 +40,15 @@ public sealed class DnsCacheSource : IDomainSource
             .ConfigureAwait(false);
         if (result.ExitCode != 0)
             throw new UnblockException($"couldn't read the DNS cache: {result.StdErr.Trim()}");
-        return ParsePoisoned(result.StdOut);
+        return ParseSteamNames(result.StdOut);
     }
 
-    /// <summary>Steam names that have at least one bogon address in <c>name&lt;TAB&gt;address</c> lines.</summary>
-    public static IReadOnlyList<string> ParsePoisoned(string output) => output
+    /// <summary>Distinct Steam names in <c>name&lt;TAB&gt;address</c> lines, whatever their address.</summary>
+    public static IReadOnlyList<string> ParseSteamNames(string output) => output
         .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Select(line => line.Split('\t'))
         .Where(parts => parts.Length == 2
-                        && IPAddress.TryParse(parts[1], out var address)
-                        && AddressClassifier.IsBogon(address)
+                        && IPAddress.TryParse(parts[1], out _)
                         && SteamDomains.IsSteam(parts[0]))
         .Select(parts => DomainName.Normalize(parts[0]))
         .Distinct()
